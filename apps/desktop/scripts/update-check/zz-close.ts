@@ -68,7 +68,7 @@ async function openTab(page: Page): Promise<number> {
       .join(" ; ")}`,
   );
 }
-/** Presses `key` and returns ms to the tab's end and the shell's, from the key's own event in the page. */
+/** Presses `key` and returns ms to the tab's end and the shell's, from the moment the key is sent. */
 async function press(page: Page, key: string, pid: number, ms: number) {
   await page.evaluate((limit) => {
     const at = () => performance.timeOrigin + performance.now();
@@ -105,7 +105,8 @@ async function press(page: Page, key: string, pid: number, ms: number) {
     .catch(() => undefined);
   const seen = (await page.evaluate(() => Reflect.get(window, "closing"))) as { key: number; tab: number };
   const shellAt = await shell;
-  const from = seen.key === 0 ? sent : seen.key;
+  // From the moment the key is sent: the app can act on it before a listener in the page hears of it (Cmd+W).
+  const from = sent;
   return {
     tab: seen.tab === 0 ? null : seen.tab - from,
     shell: shellAt === 0 ? null : shellAt - from,

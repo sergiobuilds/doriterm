@@ -36,6 +36,12 @@ jobs:
           curl --retry 5 --retry-all-errors -fsSLO "$url/$zip"
           curl --retry 5 --retry-all-errors -fsSL "$url/SHA256SUMS.txt" | grep " [ *]$zip$" | shasum -a 256 --check
           ditto -xk "$zip" . && test -x Doriterm.app/Contents/MacOS/Doriterm
+      - name: herdr-core, which v0.1.73 does not bring along
+        run: |
+          mkdir -p "$HOME/.local/bin" && cd "$HOME/.local/bin"
+          curl --retry 5 --retry-all-errors -fsSL https://releases.herdr.dev/core/0.1.22/herdr-core-macos-aarch64.tar.gz -o hc.tar.gz
+          echo "90798daadefa8d126b90ef0bcdbe9c7dda9c6cfbf011a247065ab5da348f350e  hc.tar.gz" | shasum -a 256 --check --strict
+          tar -xzf hc.tar.gz herdr-core && ln -s herdr-core hc && echo "$PWD" >> "$GITHUB_PATH"
       - name: Measure
         working-directory: apps/desktop
         run: bun scripts/update-check/zz-close.ts "$RUNNER_TEMP/app/Doriterm.app/Contents/MacOS/Doriterm"
