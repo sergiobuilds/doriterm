@@ -1,0 +1,41 @@
+name: QA 3844 closing by key on macOS
+
+# Temporary, never merged (#3844): from the key to the tab's end and to the shell's, in the published app.
+on:
+  push:
+    branches: [qa/3844-close-times]
+permissions:
+  contents: read
+jobs:
+  close:
+    name: v${{ matrix.version }}, Mac ${{ matrix.mac }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [0.1.157, 0.1.73]
+        mac: [1]
+    env:
+      VERSION: ${{ matrix.version }}
+      WHERE: GitHub macOS 15 arm64
+      SHELL: /bin/bash
+      DORIFACE_RELAY_TRAFFIC: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - name: Install the release
+        run: |
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          zip="Doriterm-$VERSION-arm64-mac.zip"; url="https://github.com/sisyphuslabs/doriterm/releases/download/v$VERSION"
+          curl --retry 5 --retry-all-errors -fsSLO "$url/$zip"
+          curl --retry 5 --retry-all-errors -fsSL "$url/SHA256SUMS.txt" | grep " [ *]$zip$" | shasum -a 256 --check
+          ditto -xk "$zip" . && test -x Doriterm.app/Contents/MacOS/Doriterm
+      - name: Measure
+        working-directory: apps/desktop
+        run: bun scripts/update-check/zz-close.ts "$RUNNER_TEMP/app/Doriterm.app/Contents/MacOS/Doriterm"
