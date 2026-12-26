@@ -13,15 +13,13 @@ const now = (): number => performance.timeOrigin + performance.now();
 const say = (...parts: (string | number)[]): void =>
   console.log(["CLOSE", process.env["WHERE"] ?? "", `v${process.env["VERSION"]}`, ...parts].join(" | "));
 
-/** The shells the app's core runs: its direct children. */
-function shells(): number[] {
-  const rows = execFileSync("ps", ["-axww", "-o", "pid=,ppid=,args="], { encoding: "utf8" })
+/** The shells with a terminal of their own. */
+const shells = (): number[] =>
+  execFileSync("ps", ["-axww", "-o", "pid=,tty=,comm="], { encoding: "utf8" })
     .split("\n")
-    .map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line))
-    .filter((row) => row !== null);
-  const cores = new Set(rows.filter((row) => /(herdr-core|\/hc) serve/.test(row[3] ?? "")).map((row) => row[1]));
-  return rows.filter((row) => cores.has(row[2])).map((row) => Number(row[1]));
-}
+    .map((line) => /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(line))
+    .filter((row) => row !== null && !row[2]?.startsWith("?") && /(^|\/|-)(bash|zsh|sh)$/.test(row[3] ?? ""))
+    .map((row) => Number(row?.[1]));
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0);
@@ -62,7 +60,13 @@ async function openTab(page: Page): Promise<number> {
     }
     await sleep(25);
   }
-  throw new Error("no new shell");
+  throw new Error(
+    `no new shell; with a terminal: ${execFileSync("ps", ["-axww", "-o", "pid=,ppid=,tty=,comm="], { encoding: "utf8" })
+      .split("\n")
+      .filter((line) => !line.includes("??"))
+      .slice(0, 12)
+      .join(" ; ")}`,
+  );
 }
 /** Presses `key` and returns ms to the tab's end and the shell's, from the key's own event in the page. */
 async function press(page: Page, key: string, pid: number, ms: number) {
